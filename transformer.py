@@ -146,7 +146,7 @@ class SingleBlock(nn.Module):
 class Transformer(nn.Module):
     def __init__(self, img_size=48, patch_size=8, in_chans=1, num_classes=6, embed_dim=256, depth=6, num_heads=8):
         super().__init__()
-        self.patch_embed = PatchEmbedding(img_size, patch_size, in_chans, embed_dim)
+        self.patch_embed = PatchEmbedding(patch_size, in_chans, embed_dim)
         num_patches = (img_size // patch_size) ** 2
 
         self.classification_token = nn.Parameter(torch.zeros(1, 1, embed_dim))
