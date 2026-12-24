@@ -2,6 +2,7 @@
 # Facial Expression Recognition
 # MaxViT-T + Mixup + Label Smoothing + Warmup LR
 # FIXED: GeM explosion, correct backbone usage
+# UPDATED: Early Stopping now tracks Macro F1-Score
 # =========================================================
 
 import os, random, warnings
@@ -18,7 +19,7 @@ from torch.cuda.amp import autocast, GradScaler
 from torch.utils.data import Dataset, DataLoader
 from torchvision import transforms, models
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
 
 warnings.filterwarnings("ignore")
 
@@ -231,20 +232,24 @@ def lr_lambda(epoch):
 scheduler = optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
 scaler    = GradScaler()
 
-# ─── EARLY STOPPING ───────────────────────────────────────
+# ─── EARLY STOPPING (UPDATED FOR F1-SCORE) ────────────────
 class EarlyStopping:
-    def __init__(self, patience=8):
+    def __init__(self, patience=8, mode='max'):
         self.patience   = patience
-        self.best_loss  = np.inf
+        self.mode       = mode
+        self.best_score = -np.inf if mode == 'max' else np.inf
         self.counter    = 0
         self.best_state = None
 
-    def step(self, loss, model):
-        if loss < self.best_loss - 1e-4:
-            self.best_loss  = loss
+    def step(self, score, model):
+        is_better = score > self.best_score + 1e-4 if self.mode == 'max' else score < self.best_score - 1e-4
+
+        if is_better:
+            self.best_score = score
             self.counter    = 0
             self.best_state = {k: v.clone() for k, v in model.state_dict().items()}
             return False
+
         self.counter += 1
         return self.counter >= self.patience
 
@@ -295,7 +300,8 @@ def valid_epoch(model, loader):
     return total_loss / len(loader), accuracy_score(gts, preds), gts, preds
 
 # ─── TRAINING LOOP ────────────────────────────────────────
-early_stopper = EarlyStopping(patience=8)
+# Default mode='max' tracks the highest score
+early_stopper = EarlyStopping(patience=8, mode='max')
 
 for epoch in range(EPOCHS):
     current_lr = optimizer.param_groups[0]['lr']
@@ -304,11 +310,15 @@ for epoch in range(EPOCHS):
     tr_loss, tr_acc               = train_epoch(model, train_loader)
     va_loss, va_acc, va_gt, va_pr = valid_epoch(model, val_loader)
 
+    # Calculate Macro F1
+    va_macro_f1 = f1_score(va_gt, va_pr, average='macro')
+
     scheduler.step()
 
-    is_best = va_loss < early_stopper.best_loss
+    is_best = va_macro_f1 > early_stopper.best_score
+
     print(f"Train  Loss: {tr_loss:.4f} | Acc: {tr_acc:.4f}")
-    print(f"Val    Loss: {va_loss:.4f} | Acc: {va_acc:.4f}  {'★ best' if is_best else ''}")
+    print(f"Val    Loss: {va_loss:.4f} | Acc: {va_acc:.4f} | F1: {va_macro_f1:.4f}  {'★ best F1' if is_best else ''}")
 
     print(classification_report(
         va_gt, va_pr,
@@ -317,17 +327,25 @@ for epoch in range(EPOCHS):
         digits=4, zero_division=0
     ))
 
-    if early_stopper.step(va_loss, model):
+    # Pass the Macro F1 score to the early stopper instead of loss
+    if early_stopper.step(va_macro_f1, model):
         print("⏹ Early stopping — restoring best weights")
         model.load_state_dict(early_stopper.best_state)
         break
+
+# Guarantee we load the best state before saving/inferring,
+# even if early stopping wasn't triggered
+if early_stopper.best_state is not None:
+    model.load_state_dict(early_stopper.best_state)
 
 torch.save(model.state_dict(), MODEL_SAVE_PATH)
 print(f"\n✅ Model saved → {MODEL_SAVE_PATH}")
 
 # ─── CONFUSION MATRIX ─────────────────────────────────────
-cm = confusion_matrix(va_gt, va_pr, labels=list(range(NUM_CLASSES)))
-print("\n🧩 Confusion Matrix:\n", cm)
+# Running a quick validation pass on the restored best weights to get the final CM
+_, _, final_gt, final_pr = valid_epoch(model, val_loader)
+cm = confusion_matrix(final_gt, final_pr, labels=list(range(NUM_CLASSES)))
+print("\n🧩 Best Model Confusion Matrix:\n", cm)
 
 # ─── SUBMISSION ───────────────────────────────────────────
 print("\n📝 Generating submission …")

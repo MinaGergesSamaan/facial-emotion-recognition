@@ -6,6 +6,7 @@ Neural Networks course team project at Ain Shams University (FCIS): classify fac
 |---|---|
 | `convnext.py` | ConvNeXt V2 Tiny backbone (timm) with a CBAM attention block, MixUp, EMA weights, warm-up + cosine schedule and test-time augmentation |
 | `maxvit.py` | MaxViT-T pretrained on ImageNet, with a custom head, face cropping, MixUp, label smoothing, warm-up LR, early stopping and test-time augmentation |
+| `efficientnet_b3.py` | EfficientNet-B3 pretrained on ImageNet with CBAM attention, CutMix and MixUp, trained in two phases (frozen, then unfrozen backbone) |
 | `transformer.py` | A small Vision Transformer built from PyTorch layers |
 | `check.py` | Manual spot check of 20 random predictions |
 
@@ -25,9 +26,12 @@ Per-class F1 for the model kept in run 2:
 |---|---|---|---|---|---|
 | 0.92 | 0.93 | 0.86 | 0.74 | 0.69 | 0.68 |
 
-Angry, fear and sad are the weak classes, and most of their errors are confusions with each other. The same validation split was used to choose the model and to report these numbers, so they are slightly optimistic.
+Angry, fear and sad are the weak classes, and most of their errors are confusions with each other. The same validation split was used to choose the model and to report these numbers, so they are optimistic and should not be read as accuracy on new data.
 
-`maxvit.py` is the run 1 script. Run 2 used a version that selects by macro F1.
+`maxvit.py` is the run 2 script. Run 1 was the same apart from selecting by validation loss.
+
+## EfficientNet-B3 result
+80.6% best validation accuracy (epoch 53 of 60), with the per-epoch history in [`results/efficientnet_b3_history.csv`](results/efficientnet_b3_history.csv). It used a 20% validation split and 300 px images, against 15% and 224 px for MaxViT, so the two numbers are not an exact like-for-like comparison.
 
 ## Data
 Not included. Put it under `data/` (`Training_data/<class>/`, `test/test/`, `reference.csv`).
@@ -39,4 +43,4 @@ python convnext.py
 A CUDA GPU is expected.
 
 ## About this code
-`maxvit.py` is the Kaggle script with paths changed to `data/`. `convnext.py` and `transformer.py` were retyped from screenshots in the course portfolio, also with paths changed, and have not been run in full since.
+`maxvit.py` and `efficientnet_b3.py` are the Kaggle scripts with paths changed to `data/`. `convnext.py` and `transformer.py` were retyped from screenshots in the course portfolio, also with paths changed, and have not been run in full since.
