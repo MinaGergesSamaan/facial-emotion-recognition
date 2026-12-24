@@ -10,12 +10,24 @@ Neural Networks course team project at Ain Shams University (FCIS): classify fac
 | `check.py` | Manual spot check of 20 random predictions |
 
 ## MaxViT result
-Six classes, 4,986 validation images (15% stratified split), from the Kaggle run in [`results/maxvit_training_log.txt`](results/maxvit_training_log.txt):
+**82.5% validation accuracy, 0.804 macro F1** on six classes (4,986 validation images, 15% stratified split).
 
-| Epoch | Validation accuracy | Note |
-|---|---|---|
-| 27 | 81.7% | lowest validation loss; these weights were saved |
-| 35 | 82.5% | highest accuracy; training stopped early here |
+Two Kaggle runs, which differ in how the best model was chosen:
+
+| Run | Best model chosen by | Epoch kept | Accuracy | Macro F1 |
+|---|---|---|---|---|
+| [Run 1](results/maxvit_training_log.txt) | lowest validation loss | 27 of 35 | 81.7% | 0.794 |
+| [Run 2](results/maxvit_training_log_f1_run.txt) | highest macro F1 | 45 of 50 | **82.5%** | **0.804** |
+
+Per-class F1 for the model kept in run 2:
+
+| disgust | happy | surprise | sad | angry | fear |
+|---|---|---|---|---|---|
+| 0.92 | 0.93 | 0.86 | 0.74 | 0.69 | 0.68 |
+
+Angry, fear and sad are the weak classes, and most of their errors are confusions with each other. The same validation split was used to choose the model and to report these numbers, so they are slightly optimistic.
+
+`maxvit.py` is the run 1 script. Run 2 used a version that selects by macro F1.
 
 ## Data
 Not included. Put it under `data/` (`Training_data/<class>/`, `test/test/`, `reference.csv`).
