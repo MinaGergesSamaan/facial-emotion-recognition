@@ -33,6 +33,16 @@ Angry, fear and sad are the weak classes, and most of their errors are confusion
 ## EfficientNet-B3 result
 80.6% best validation accuracy (epoch 53 of 60), with the per-epoch history in [`results/efficientnet_b3_history.csv`](results/efficientnet_b3_history.csv). It used a 20% validation split and 300 px images, against 15% and 224 px for MaxViT, so the two numbers are not an exact like-for-like comparison.
 
+## Kaggle test scores
+Accuracy on the competition's hidden test set, which is much lower than on the validation split:
+
+| Model | Validation | Private test | Public test |
+|---|---|---|---|
+| MaxViT-T (run 2) | 82.5% | 58.4% | 45.4% |
+| EfficientNet-B3 | 80.6% | 55.9% | 44.6% |
+
+The cause has not been confirmed. One thing to check is duplicate images: angry, disgust and fear have exactly the same number of validation images (675 each), which suggests those classes were filled up to equal size. Copies that land on both sides of a random split would inflate the validation score.
+
 ## Data
 Not included. Put it under `data/` (`Training_data/<class>/`, `test/test/`, `reference.csv`).
 
